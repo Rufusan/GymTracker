@@ -11,6 +11,8 @@ function normalizeSeries(s){var r=[];for(var i=0;i<CONFIG.MAX_SERIES;i++)r.push(
 function getAverageRating(tr){if(!tr||!tr.exercises||!tr.exercises.length)return 0;var r=tr.exercises.filter(function(e){return(e.rating||0)>0;});if(!r.length)return 0;return r.reduce(function(a,e){return a+(e.rating||0);},0)/r.length;}
 function renderStarsReadonly(rating){var h='<span class="star-rating-readonly">';for(var i=1;i<=CONFIG.MAX_STARS;i++){if(rating>=i)h+='<span class="star-ro star-full">★</span>';else if(rating>=i-0.5)h+='<span class="star-ro star-half">★</span>';else h+='<span class="star-ro star-empty">★</span>';}return h+'</span>';}
 function getTotalReps(ex){var s=ex.series||[];var tot=0;for(var i=0;i<CONFIG.MAX_SERIES;i++)if(s[i]!=null&&!isNaN(s[i]))tot+=s[i];return tot;}
+function getExerciseVolume(ex){return getTotalReps(ex)*parseLoadNumber(ex.load);}
+function getTrainingVolume(tr){if(!tr||!tr.exercises)return 0;var cn=tCategory('cardio');return tr.exercises.reduce(function(sum,e){return e.type===cn?sum:sum+getExerciseVolume(e);},0);}
 function getRepsClass(total,type){
     if(total===0)return'';
     if(type){var cn=tCategory('cardio');if(type===cn)return'';}
@@ -270,7 +272,7 @@ function initTrainingPage(){
     var fType=document.getElementById('filterType');var fEx=document.getElementById('filterExercise');
     var exFBar=document.getElementById('exerciseFiltersBar');var tExFBtn=document.getElementById('toggleExFiltersBtn');
     var avgEl=document.getElementById('trainingAvgRating');var weightEl=document.getElementById('trainingBodyWeight');
-    var totalExEl=document.getElementById('trainingTotalExercises');
+    var totalExEl=document.getElementById('trainingTotalExercises');var totalVolEl=document.getElementById('trainingTotalVolume');
     var exSortCol=null,exSortDir='asc';
     document.querySelector('.back-link').textContent=t('back_to_trainings');
     document.getElementById('addExerciseBtn').textContent=t('btn_add_exercise');
@@ -291,10 +293,11 @@ function initTrainingPage(){
     tExFBtn.addEventListener('click',function(){exFBar.classList.toggle('collapsed');tExFBtn.classList.toggle('active');});
 
     function getTr(){return getTrainings().find(function(x){return x.id===trainingId;});}
-    function renderHeader(){var tr=getTr();if(!tr){window.location.href='index.html';return;}document.getElementById('trainingTitle').textContent=tr.name;document.getElementById('trainingDate').textContent=new Date(tr.date+'T00:00:00').toLocaleDateString(dateLocale(),{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.title=tr.name+' - '+t('app_title');updAvg();updWeight();updTotalEx();}
+    function renderHeader(){var tr=getTr();if(!tr){window.location.href='index.html';return;}document.getElementById('trainingTitle').textContent=tr.name;document.getElementById('trainingDate').textContent=new Date(tr.date+'T00:00:00').toLocaleDateString(dateLocale(),{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.title=tr.name+' - '+t('app_title');updAvg();updWeight();updTotalEx();updVolume();}
     function updAvg(){var tr=getTr();if(!tr)return;var avg=getAverageRating(tr);if(!tr.exercises.length||avg===0)avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> <span class="avg-no-data">'+t('avg_no_data')+'</span>';else avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> '+renderStarsReadonly(avg)+' <span class="avg-value">('+avg.toFixed(1)+'/'+CONFIG.MAX_STARS+')</span>';}
     function updWeight(){var tr=getTr();if(!tr)return;if(tr.bodyWeight)weightEl.innerHTML='<span class="weight-label">'+t('body_weight_label')+'</span> <span class="weight-value">'+tr.bodyWeight+' '+t('weight_unit')+'</span>';else weightEl.innerHTML='';}
     function updTotalEx(){var tr=getTr();if(!tr||!totalExEl)return;totalExEl.innerHTML='<span class="total-ex-label">'+t('total_exercises_label')+'</span> <span class="total-ex-value">'+tr.exercises.length+'</span>';}
+    function updVolume(){var tr=getTr();if(!tr||!totalVolEl)return;var v=Math.round(getTrainingVolume(tr)*100)/100;totalVolEl.innerHTML='<span class="volume-label">'+t('total_volume_label')+'</span> <span class="volume-value">'+v.toLocaleString(dateLocale())+' '+t('weight_unit')+'</span>';}
     function popTypeFilter(){var cur=fType.value;fType.innerHTML='<option value="">'+t('filter_all_types')+'</option>';Object.keys(EXDATA).forEach(function(type){var o=document.createElement('option');o.value=type;o.textContent=type;fType.appendChild(o);});fType.value=cur;}
     function buildTypeOpts(s){var h='<option value="">'+t('select_type_placeholder')+'</option>';Object.keys(EXDATA).forEach(function(type){h+='<option value="'+type+'" '+(type===s?'selected':'')+'>'+type+'</option>';});return h;}
     function buildExOpts(type,s){var h='<option value="">'+t('select_exercise_placeholder')+'</option>';if(type&&EXDATA[type])EXDATA[type].forEach(function(n){h+='<option value="'+n+'" '+(n===s?'selected':'')+'>'+n+'</option>';});return h;}
@@ -335,7 +338,7 @@ function initTrainingPage(){
     function renderEx(){
         var tr=getTr();if(!tr)return;exBody.innerHTML='';tExFBtn.style.display=tr.exercises.length?'':'none';
         var exs=getFilteredEx(tr);var totalCount=tr.exercises.length;var isFiltered=exSortCol||fType.value||fEx.value.trim();
-        if(!exs.length){empty.style.display='block';empty.textContent=!tr.exercises.length?t('empty_no_exercises'):t('empty_no_exercise_filter_match');document.getElementById('exercisesTable').style.display='none';updTotalEx();return;}
+        if(!exs.length){empty.style.display='block';empty.textContent=!tr.exercises.length?t('empty_no_exercises'):t('empty_no_exercise_filter_match');document.getElementById('exercisesTable').style.display='none';updTotalEx();updVolume();return;}
         empty.style.display='none';document.getElementById('exercisesTable').style.display='table';updExSort();
         exs.forEach(function(ex){
             var i=ex._idx;var row=document.createElement('tr');row.dataset.index=i;
@@ -347,7 +350,7 @@ function initTrainingPage(){
             if(!isFiltered){moveH+='<button class="move-btn move-up" data-index="'+i+'" title="'+t('move_up_title')+'" '+(i===0?'disabled':'')+'>▲</button>';moveH+='<button class="move-btn move-down" data-index="'+i+'" title="'+t('move_down_title')+'" '+(i===totalCount-1?'disabled':'')+'>▼</button>';}
             moveH+='</td>';
             row.innerHTML=moveH+'<td class="td-type '+repsClass+'"><select class="inline-select inline-type" data-index="'+i+'">'+buildTypeOpts(ex.type)+'</select></td><td class="td-name '+repsClass+'"><select class="inline-select inline-name" data-index="'+i+'">'+buildExOpts(ex.type,ex.name)+'</select></td><td class="td-load"><span class="load-arrow" data-index="'+i+'">'+loadArrow+'</span><input type="text" class="inline-input inline-load" data-index="'+i+'" placeholder="'+t('load_placeholder')+'" value="'+escapeHtml(ex.load||'')+'"></td>'+seriesH+'<td class="td-total" data-index="'+i+'">'+(total>0?total+totalArrow:'-')+'</td><td class="td-rating-interactive">'+buildStars(ex.rating||0,i)+'</td><td class="td-action"><button class="btn btn-small btn-delete btn-delete-row" data-index="'+i+'" title="'+t('btn_delete_exercise_title')+'">✕</button></td>';
-            exBody.appendChild(row);});updAvg();updTotalEx();
+            exBody.appendChild(row);});updAvg();updTotalEx();updVolume();
     }
 
     function updTotal(idx){
@@ -370,8 +373,8 @@ function initTrainingPage(){
         var ts=getTrainings();var tr=ts.find(function(x){return x.id===trainingId;});if(!tr||!tr.exercises[idx])return;
         if(field==='type'){tr.exercises[idx].type=val;tr.exercises[idx].name='';saveTrainings(ts);renderEx();}
         else if(field==='name'){tr.exercises[idx].name=val;saveTrainings(ts);renderEx();}
-        else if(field==='load'){tr.exercises[idx].load=val;saveTrainings(ts);updLoadArrow(idx);}
-        else if(field==='series'){tr.exercises[idx].series=normalizeSeries(tr.exercises[idx].series);tr.exercises[idx].series[val.si]=val.reps!==''?parseInt(val.reps):null;saveTrainings(ts);updTotal(idx);}
+        else if(field==='load'){tr.exercises[idx].load=val;saveTrainings(ts);updLoadArrow(idx);updVolume();}
+        else if(field==='series'){tr.exercises[idx].series=normalizeSeries(tr.exercises[idx].series);tr.exercises[idx].series[val.si]=val.reps!==''?parseInt(val.reps):null;saveTrainings(ts);updTotal(idx);updVolume();}
         else if(field==='rating'){tr.exercises[idx].rating=val;saveTrainings(ts);updAvg();}
     }
     exBody.addEventListener('change',function(e){var tgt=e.target;var idx=parseInt(tgt.dataset.index);if(isNaN(idx))return;if(tgt.classList.contains('inline-type'))saveField(idx,'type',tgt.value);else if(tgt.classList.contains('inline-name'))saveField(idx,'name',tgt.value);else if(tgt.classList.contains('inline-load'))saveField(idx,'load',tgt.value);else if(tgt.classList.contains('inline-series'))saveField(idx,'series',{si:parseInt(tgt.dataset.series),reps:tgt.value});});

@@ -45,3 +45,8 @@ Version 1.7.1:
  - Week number in the training name is now a continuous counter of training weeks (it no longer depends on the calendar week and is not reset at the start of a new year)
  - First training with no numbered training before it starts at 1T:I
  - Service worker cache bumped to v7
+
+Version 1.8.0:
+ - Training header shows the total lifted weight: for every exercise (total reps of all series x load), summed over the whole training
+ - Cardio exercises are not included; the value is recalculated live when reps, load or exercise type change
+ - Service worker cache bumped to v8
