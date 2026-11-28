@@ -29,7 +29,7 @@ const TRANSLATIONS = {
         training_name_label:'Nazwa treningu',training_name_placeholder:'np. Dzień górnej partii',
         training_date_label:'Data',training_weight_label:'Masa ciała (kg)',training_weight_placeholder:'np. 80.5',
         date_today:'Dziś',date_yesterday:'Wczoraj',date_days_ago:'{days} dni temu',
-        avg_rating_label:'Średnia ocena:',avg_no_data:'Brak ocen',body_weight_label:'Masa ciała:',
+        avg_rating_label:'Średnia ocena:',avg_no_data:'Brak ocen',body_weight_label:'Waga ciała:',
         confirm_delete_single:'Usunąć ten trening?',confirm_delete_multiple:'Usunąć {count} treningów?',
         confirm_delete_exercise:'Usunąć to ćwiczenie?',
         select_type_placeholder:'-- Typ --',select_exercise_placeholder:'-- Ćwiczenie --',load_placeholder:'np. 50kg',

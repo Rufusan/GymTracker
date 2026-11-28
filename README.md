@@ -50,3 +50,7 @@ Version 1.8.0:
  - Training header shows the total lifted weight: for every exercise (total reps of all series x load), summed over the whole training
  - Cardio exercises are not included; the value is recalculated live when reps, load or exercise type change
  - Service worker cache bumped to v8
+
+Version 1.8.1:
+ - Training header: label "Masa ciała" renamed to "Waga ciała" (PL)
+ - Service worker cache bumped to v9
