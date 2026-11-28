@@ -40,3 +40,8 @@ Version 1.7.0:
  - Name is recalculated when the training date is changed (until the name is edited manually)
  - Fixed "today"/"yesterday" date helpers using UTC instead of local date
  - Service worker cache bumped to v6
+
+Version 1.7.1:
+ - Week number in the training name is now a continuous counter of training weeks (it no longer depends on the calendar week and is not reset at the start of a new year)
+ - First training with no numbered training before it starts at 1T:I
+ - Service worker cache bumped to v7

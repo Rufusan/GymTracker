@@ -70,13 +70,11 @@ function toRoman(n){var m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],
 function fromRoman(str){var v={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};str=String(str).toUpperCase();var tot=0;for(var i=0;i<str.length;i++){var c=v[str[i]],nx=v[str[i+1]]||0;tot+=c<nx?-c:c;}return tot;}
 function parseTrainingName(name){var m=String(name||'').trim().match(/^(\d+)T:([IVXLCDM]+)-(\d{4})$/i);if(!m)return null;var n=fromRoman(m[2]);if(!n||toRoman(n)!==m[2].toUpperCase())return null;return{week:parseInt(m[1],10),num:n,year:parseInt(m[3],10)};}
 function getWeekStart(ds){var p=ds.split('-');var t0=Date.UTC(+p[0],+p[1]-1,+p[2]);var dow=(new Date(t0).getUTCDay()+6)%7;return t0-dow*86400000;}
-function getIsoWeek(ds){var p=ds.split('-');var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));var dn=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-dn);var ys=Date.UTC(d.getUTCFullYear(),0,1);return Math.ceil(((d-ys)/86400000+1)/7);}
 function generateTrainingName(date){
     var year=parseInt(date.substring(0,4),10);var last=null,lp=null;
     getTrainings().forEach(function(x){if(!x.date||x.date>date)return;var p=parseTrainingName(x.name);if(!p)return;if(!last||x.date>=last.date){last=x;lp=p;}});
-    if(!last)return getIsoWeek(date)+'T:I-'+year;
+    if(!last)return'1T:I-'+year;
     if(getWeekStart(last.date)===getWeekStart(date))return lp.week+'T:'+toRoman(lp.num+1)+'-'+year;
-    if(lp.year!==year)return'1T:I-'+year;
     return(lp.week+1)+'T:I-'+year;
 }
 
