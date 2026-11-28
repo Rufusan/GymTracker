@@ -10,6 +10,7 @@ All data is stored locally on the device (`localStorage`), the app works offline
 - List of trainings with sorting, filtering (name, date range), multi-select, edit and delete
 - Automatic training name in the format `<Week>T:<Number>-<Year>` (e.g. `12T:II-2026`), continuing the numbering from the last training
 - Body weight saved with every training
+- Total lifted weight of every training visible directly in the list (sortable column)
 
 **Exercises**
 - Exercise table inside every training: type, exercise, load and up to 6 series of repetitions, edited inline

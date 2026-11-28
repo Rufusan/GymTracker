@@ -12,6 +12,7 @@ function getAverageRating(tr){if(!tr||!tr.exercises||!tr.exercises.length)return
 function renderStarsReadonly(rating){var h='<span class="star-rating-readonly">';for(var i=1;i<=CONFIG.MAX_STARS;i++){if(rating>=i)h+='<span class="star-ro star-full">★</span>';else if(rating>=i-0.5)h+='<span class="star-ro star-half">★</span>';else h+='<span class="star-ro star-empty">★</span>';}return h+'</span>';}
 function getTotalReps(ex){var s=ex.series||[];var tot=0;for(var i=0;i<CONFIG.MAX_SERIES;i++)if(s[i]!=null&&!isNaN(s[i]))tot+=s[i];return tot;}
 function getExerciseVolume(ex){return getTotalReps(ex)*parseLoadNumber(ex.load);}
+function formatVolume(v){return(Math.round(v*100)/100).toLocaleString(dateLocale());}
 function getTrainingVolume(tr){if(!tr||!tr.exercises)return 0;var cn=tCategory('cardio');return tr.exercises.reduce(function(sum,e){return e.type===cn?sum:sum+getExerciseVolume(e);},0);}
 function getRepsClass(total,type){
     if(total===0)return'';
@@ -168,7 +169,8 @@ function initIndexPage(){
     ths[2].innerHTML=t('th_date')+' <span class="sort-icon" id="sortIconDate"></span>';
     ths[3].innerHTML=t('th_weight')+' <span class="sort-icon" id="sortIconWeight"></span>';
     ths[4].innerHTML=t('th_exercises')+' <span class="sort-icon" id="sortIconExercises"></span>';
-    ths[5].innerHTML=t('th_rating')+' <span class="sort-icon" id="sortIconRating"></span>';
+    ths[5].innerHTML=t('th_volume')+' <span class="sort-icon" id="sortIconVolume"></span>';
+    ths[6].innerHTML=t('th_rating')+' <span class="sort-icon" id="sortIconRating"></span>';
     document.querySelectorAll('.date-helper-btn').forEach(function(b){b.textContent=tDateHelper(parseInt(b.dataset.offset));});
     tFBtn.addEventListener('click',function(){fBar.classList.toggle('collapsed');tFBtn.classList.toggle('active');});
     tDBtn.addEventListener('click',function(){dBar.classList.toggle('collapsed');tDBtn.classList.toggle('active');});
@@ -194,11 +196,12 @@ function initIndexPage(){
             else if(sortCol==='date'){va=a.date;vb=b.date;}
             else if(sortCol==='weight'){va=a.bodyWeight||0;vb=b.bodyWeight||0;}
             else if(sortCol==='exercises'){va=a.exercises.length;vb=b.exercises.length;}
+            else if(sortCol==='volume'){va=getTrainingVolume(a);vb=getTrainingVolume(b);}
             else{va=getAverageRating(a);vb=getAverageRating(b);}
             return va<vb?(sortDir==='asc'?-1:1):va>vb?(sortDir==='asc'?1:-1):0;
         });return ts;
     }
-    function updSort(){['sortIconName','sortIconDate','sortIconWeight','sortIconExercises','sortIconRating'].forEach(function(id){document.getElementById(id).textContent='';});var map={name:'sortIconName',date:'sortIconDate',weight:'sortIconWeight',exercises:'sortIconExercises',rating:'sortIconRating'};if(map[sortCol])document.getElementById(map[sortCol]).textContent=sortDir==='asc'?'▲':'▼';}
+    function updSort(){['sortIconName','sortIconDate','sortIconWeight','sortIconExercises','sortIconVolume','sortIconRating'].forEach(function(id){document.getElementById(id).textContent='';});var map={name:'sortIconName',date:'sortIconDate',weight:'sortIconWeight',exercises:'sortIconExercises',volume:'sortIconVolume',rating:'sortIconRating'};if(map[sortCol])document.getElementById(map[sortCol]).textContent=sortDir==='asc'?'▲':'▼';}
     function fmtD(ds){var d=new Date(ds+'T00:00:00');return window.innerWidth<=480?d.toLocaleDateString(dateLocale(),{month:'short',day:'numeric'}):d.toLocaleDateString(dateLocale(),{year:'numeric',month:'short',day:'numeric'});}
     function updSel(){
         var c=sel.size,has=getTrainings().length>0;
@@ -213,8 +216,8 @@ function initIndexPage(){
         var ts=filtered(),all=getTrainings();body.innerHTML='';tFBtn.style.display=all.length?'':'none';
         if(!ts.length){empty.style.display='block';empty.textContent=all.length?t('empty_no_filter_match'):t('empty_no_trainings');document.getElementById('trainingsTable').style.display='none';updSel();return;}
         empty.style.display='none';document.getElementById('trainingsTable').style.display='table';updSort();
-        ts.forEach(function(tr){var row=document.createElement('tr');row.dataset.id=tr.id;var wt=tr.bodyWeight?tr.bodyWeight+' '+t('weight_unit'):'-';
-            row.innerHTML='<td class="td-checkbox"><input type="checkbox" class="row-checkbox" data-id="'+tr.id+'" '+(sel.has(tr.id)?'checked':'')+'></td><td class="clickable" data-id="'+tr.id+'">'+escapeHtml(tr.name)+'</td><td class="clickable" data-id="'+tr.id+'">'+fmtD(tr.date)+'</td><td class="clickable td-weight" data-id="'+tr.id+'">'+wt+'</td><td class="clickable" data-id="'+tr.id+'">'+tr.exercises.length+'</td><td class="clickable td-rating" data-id="'+tr.id+'">'+renderStarsReadonly(getAverageRating(tr))+'</td>';
+        ts.forEach(function(tr){var row=document.createElement('tr');row.dataset.id=tr.id;var wt=tr.bodyWeight?tr.bodyWeight+' '+t('weight_unit'):'-';var vol=getTrainingVolume(tr);var vt=vol>0?formatVolume(vol)+' '+t('weight_unit'):'-';
+            row.innerHTML='<td class="td-checkbox"><input type="checkbox" class="row-checkbox" data-id="'+tr.id+'" '+(sel.has(tr.id)?'checked':'')+'></td><td class="clickable" data-id="'+tr.id+'">'+escapeHtml(tr.name)+'</td><td class="clickable" data-id="'+tr.id+'">'+fmtD(tr.date)+'</td><td class="clickable td-weight" data-id="'+tr.id+'">'+wt+'</td><td class="clickable" data-id="'+tr.id+'">'+tr.exercises.length+'</td><td class="clickable td-volume" data-id="'+tr.id+'">'+vt+'</td><td class="clickable td-rating" data-id="'+tr.id+'">'+renderStarsReadonly(getAverageRating(tr))+'</td>';
             body.appendChild(row);});updSel();
     }
     function openM(tr){if(tr){mTitle.textContent=t('modal_edit_training');nIn.value=tr.name;dIn.value=tr.date;wIn.value=tr.bodyWeight||'';editingId=tr.id;autoName=false;}else{mTitle.textContent=t('modal_add_training');dIn.value=toLocalDateStr(new Date());nIn.value=generateTrainingName(dIn.value);autoName=true;wIn.value='';editingId=null;}udh();modal.classList.add('active');nIn.focus();}
@@ -297,7 +300,7 @@ function initTrainingPage(){
     function updAvg(){var tr=getTr();if(!tr)return;var avg=getAverageRating(tr);if(!tr.exercises.length||avg===0)avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> <span class="avg-no-data">'+t('avg_no_data')+'</span>';else avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> '+renderStarsReadonly(avg)+' <span class="avg-value">('+avg.toFixed(1)+'/'+CONFIG.MAX_STARS+')</span>';}
     function updWeight(){var tr=getTr();if(!tr)return;if(tr.bodyWeight)weightEl.innerHTML='<span class="weight-label">'+t('body_weight_label')+'</span> <span class="weight-value">'+tr.bodyWeight+' '+t('weight_unit')+'</span>';else weightEl.innerHTML='';}
     function updTotalEx(){var tr=getTr();if(!tr||!totalExEl)return;totalExEl.innerHTML='<span class="total-ex-label">'+t('total_exercises_label')+'</span> <span class="total-ex-value">'+tr.exercises.length+'</span>';}
-    function updVolume(){var tr=getTr();if(!tr||!totalVolEl)return;var v=Math.round(getTrainingVolume(tr)*100)/100;totalVolEl.innerHTML='<span class="volume-label">'+t('total_volume_label')+'</span> <span class="volume-value">'+v.toLocaleString(dateLocale())+' '+t('weight_unit')+'</span>';}
+    function updVolume(){var tr=getTr();if(!tr||!totalVolEl)return;var v=getTrainingVolume(tr);totalVolEl.innerHTML='<span class="volume-label">'+t('total_volume_label')+'</span> <span class="volume-value">'+formatVolume(v)+' '+t('weight_unit')+'</span>';}
     function popTypeFilter(){var cur=fType.value;fType.innerHTML='<option value="">'+t('filter_all_types')+'</option>';Object.keys(EXDATA).forEach(function(type){var o=document.createElement('option');o.value=type;o.textContent=type;fType.appendChild(o);});fType.value=cur;}
     function buildTypeOpts(s){var h='<option value="">'+t('select_type_placeholder')+'</option>';Object.keys(EXDATA).forEach(function(type){h+='<option value="'+type+'" '+(type===s?'selected':'')+'>'+type+'</option>';});return h;}
     function buildExOpts(type,s){var h='<option value="">'+t('select_exercise_placeholder')+'</option>';if(type&&EXDATA[type])EXDATA[type].forEach(function(n){h+='<option value="'+n+'" '+(n===s?'selected':'')+'>'+n+'</option>';});return h;}

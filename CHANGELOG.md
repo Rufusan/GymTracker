@@ -2,6 +2,13 @@
 
 All notable changes to GymTracker. Newest version first.
 
+## Version 1.9.0
+
+- Trainings list on the main page has a new sortable column "Podniesiona waga" / "Lifted weight" with the total lifted weight of every training (shown as "-" when there is no loaded exercise)
+- Total lifted weight is formatted the same way in the list and in the training header
+- Removed unused files: `index_.html` (old backup of the main page), `settings-panel.html` (not referenced anywhere), `styles-additions.css` and `styles-settings-exercises.css` (not linked in any page, their rules already exist in `styles.css`)
+- Service worker cache bumped to v11
+
 ## Version 1.8.2
 
 - Unified naming: "Masa" renamed to "Waga" everywhere in the Polish UI (trainings list column, training form label, total lifted weight label in the training header, PDF export)
