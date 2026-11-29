@@ -11,6 +11,9 @@ function normalizeSeries(s){var r=[];for(var i=0;i<CONFIG.MAX_SERIES;i++)r.push(
 function getAverageRating(tr){if(!tr||!tr.exercises||!tr.exercises.length)return 0;var r=tr.exercises.filter(function(e){return(e.rating||0)>0;});if(!r.length)return 0;return r.reduce(function(a,e){return a+(e.rating||0);},0)/r.length;}
 function renderStarsReadonly(rating){var h='<span class="star-rating-readonly">';for(var i=1;i<=CONFIG.MAX_STARS;i++){if(rating>=i)h+='<span class="star-ro star-full">★</span>';else if(rating>=i-0.5)h+='<span class="star-ro star-half">★</span>';else h+='<span class="star-ro star-empty">★</span>';}return h+'</span>';}
 function getTotalReps(ex){var s=ex.series||[];var tot=0;for(var i=0;i<CONFIG.MAX_SERIES;i++)if(s[i]!=null&&!isNaN(s[i]))tot+=s[i];return tot;}
+function getExerciseVolume(ex){return getTotalReps(ex)*parseLoadNumber(ex.load);}
+function formatVolume(v){return(Math.round(v*100)/100).toLocaleString(dateLocale());}
+function getTrainingVolume(tr){if(!tr||!tr.exercises)return 0;var cn=tCategory('cardio');return tr.exercises.reduce(function(sum,e){return e.type===cn?sum:sum+getExerciseVolume(e);},0);}
 function getRepsClass(total,type){
     if(total===0)return'';
     if(type){var cn=tCategory('cardio');if(type===cn)return'';}
@@ -63,6 +66,19 @@ function compareArrow(current,previous){
     if(current>previous)return' <span class="compare-arrow up">▲</span>';
     if(current<previous)return' <span class="compare-arrow down">▼</span>';
     return'';
+}
+
+function toLocalDateStr(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function toRoman(n){var m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];var r='';m.forEach(function(p){while(n>=p[0]){r+=p[1];n-=p[0];}});return r;}
+function fromRoman(str){var v={I:1,V:5,X:10,L:50,C:100,D:500,M:1000};str=String(str).toUpperCase();var tot=0;for(var i=0;i<str.length;i++){var c=v[str[i]],nx=v[str[i+1]]||0;tot+=c<nx?-c:c;}return tot;}
+function parseTrainingName(name){var m=String(name||'').trim().match(/^(\d+)T:([IVXLCDM]+)-(\d{4})$/i);if(!m)return null;var n=fromRoman(m[2]);if(!n||toRoman(n)!==m[2].toUpperCase())return null;return{week:parseInt(m[1],10),num:n,year:parseInt(m[3],10)};}
+function getWeekStart(ds){var p=ds.split('-');var t0=Date.UTC(+p[0],+p[1]-1,+p[2]);var dow=(new Date(t0).getUTCDay()+6)%7;return t0-dow*86400000;}
+function generateTrainingName(date){
+    var year=parseInt(date.substring(0,4),10);var last=null,lp=null;
+    getTrainings().forEach(function(x){if(!x.date||x.date>date)return;var p=parseTrainingName(x.name);if(!p)return;if(!last||x.date>=last.date){last=x;lp=p;}});
+    if(!last)return'1T:I-'+year;
+    if(getWeekStart(last.date)===getWeekStart(date))return lp.week+'T:'+toRoman(lp.num+1)+'-'+year;
+    return(lp.week+1)+'T:I-'+year;
 }
 
 function initSettings(){
@@ -129,7 +145,7 @@ function initIndexPage(){
     var pdfBtn=document.getElementById('downloadPdfBtn');var editBtn=document.getElementById('editSelectedBtn');var delBtn=document.getElementById('deleteSelectedBtn');var clrBtn=document.getElementById('clearSelectionBtn');
     var dBar=document.getElementById('dataBar');var tDBtn=document.getElementById('toggleDataBtn');
     var iModal=document.getElementById('importModal');var iDet=document.getElementById('importDetail');var iFile=document.getElementById('importFileInput');
-    var editingId=null,pendingImport=null;var sortCol=CONFIG.DEFAULT_SORT_COLUMN,sortDir=CONFIG.DEFAULT_SORT_DIRECTION;var sel=new Set();
+    var editingId=null,pendingImport=null,autoName=false;var sortCol=CONFIG.DEFAULT_SORT_COLUMN,sortDir=CONFIG.DEFAULT_SORT_DIRECTION;var sel=new Set();
     document.title=t('app_title');document.querySelector('h1').textContent=t('app_title_emoji');
     document.getElementById('addTrainingBtn').textContent=t('btn_add_training');
     editBtn.innerHTML=t('btn_edit');pdfBtn.innerHTML=t('btn_pdf');delBtn.innerHTML=t('btn_delete');
@@ -153,13 +169,16 @@ function initIndexPage(){
     ths[2].innerHTML=t('th_date')+' <span class="sort-icon" id="sortIconDate"></span>';
     ths[3].innerHTML=t('th_weight')+' <span class="sort-icon" id="sortIconWeight"></span>';
     ths[4].innerHTML=t('th_exercises')+' <span class="sort-icon" id="sortIconExercises"></span>';
-    ths[5].innerHTML=t('th_rating')+' <span class="sort-icon" id="sortIconRating"></span>';
+    ths[5].innerHTML=t('th_volume')+' <span class="sort-icon" id="sortIconVolume"></span>';
+    ths[6].innerHTML=t('th_rating')+' <span class="sort-icon" id="sortIconRating"></span>';
     document.querySelectorAll('.date-helper-btn').forEach(function(b){b.textContent=tDateHelper(parseInt(b.dataset.offset));});
     tFBtn.addEventListener('click',function(){fBar.classList.toggle('collapsed');tFBtn.classList.toggle('active');});
     tDBtn.addEventListener('click',function(){dBar.classList.toggle('collapsed');tDBtn.classList.toggle('active');});
-    document.querySelectorAll('.date-helper-btn').forEach(function(b){b.addEventListener('click',function(){var d=new Date();d.setDate(d.getDate()+parseInt(b.dataset.offset));dIn.value=d.toISOString().split('T')[0];document.querySelectorAll('.date-helper-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');});});
-    dIn.addEventListener('change',udh);
-    function udh(){var v=dIn.value;document.querySelectorAll('.date-helper-btn').forEach(function(b){var d=new Date();d.setDate(d.getDate()+parseInt(b.dataset.offset));b.classList.toggle('active',v===d.toISOString().split('T')[0]);});}
+    document.querySelectorAll('.date-helper-btn').forEach(function(b){b.addEventListener('click',function(){var d=new Date();d.setDate(d.getDate()+parseInt(b.dataset.offset));dIn.value=toLocalDateStr(d);document.querySelectorAll('.date-helper-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');refreshAutoName();});});
+    dIn.addEventListener('change',function(){udh();refreshAutoName();});
+    nIn.addEventListener('input',function(){autoName=false;});
+    function refreshAutoName(){if(!editingId&&autoName&&dIn.value)nIn.value=generateTrainingName(dIn.value);}
+    function udh(){var v=dIn.value;document.querySelectorAll('.date-helper-btn').forEach(function(b){var d=new Date();d.setDate(d.getDate()+parseInt(b.dataset.offset));b.classList.toggle('active',v===toLocalDateStr(d));});}
     document.getElementById('exportJsonBtn').addEventListener('click',function(){var b=new Blob([exportData()],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=t('export_filename_prefix')+'_'+new Date().toISOString().split('T')[0]+'.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);});
     document.getElementById('importJsonBtn').addEventListener('click',function(){iFile.click();});
     iFile.addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var p=JSON.parse(ev.target.result);if(!p.version||!Array.isArray(p.trainings)){alert(t('import_invalid_format'));return;}pendingImport=p.trainings;iDet.textContent=t('import_detail',{fileCount:p.trainings.length,currentCount:getTrainings().length});iModal.classList.add('active');}catch(x){alert(t('import_read_error'));}};r.readAsText(f);iFile.value='';});
@@ -177,11 +196,12 @@ function initIndexPage(){
             else if(sortCol==='date'){va=a.date;vb=b.date;}
             else if(sortCol==='weight'){va=a.bodyWeight||0;vb=b.bodyWeight||0;}
             else if(sortCol==='exercises'){va=a.exercises.length;vb=b.exercises.length;}
+            else if(sortCol==='volume'){va=getTrainingVolume(a);vb=getTrainingVolume(b);}
             else{va=getAverageRating(a);vb=getAverageRating(b);}
             return va<vb?(sortDir==='asc'?-1:1):va>vb?(sortDir==='asc'?1:-1):0;
         });return ts;
     }
-    function updSort(){['sortIconName','sortIconDate','sortIconWeight','sortIconExercises','sortIconRating'].forEach(function(id){document.getElementById(id).textContent='';});var map={name:'sortIconName',date:'sortIconDate',weight:'sortIconWeight',exercises:'sortIconExercises',rating:'sortIconRating'};if(map[sortCol])document.getElementById(map[sortCol]).textContent=sortDir==='asc'?'▲':'▼';}
+    function updSort(){['sortIconName','sortIconDate','sortIconWeight','sortIconExercises','sortIconVolume','sortIconRating'].forEach(function(id){document.getElementById(id).textContent='';});var map={name:'sortIconName',date:'sortIconDate',weight:'sortIconWeight',exercises:'sortIconExercises',volume:'sortIconVolume',rating:'sortIconRating'};if(map[sortCol])document.getElementById(map[sortCol]).textContent=sortDir==='asc'?'▲':'▼';}
     function fmtD(ds){var d=new Date(ds+'T00:00:00');return window.innerWidth<=480?d.toLocaleDateString(dateLocale(),{month:'short',day:'numeric'}):d.toLocaleDateString(dateLocale(),{year:'numeric',month:'short',day:'numeric'});}
     function updSel(){
         var c=sel.size,has=getTrainings().length>0;
@@ -196,11 +216,11 @@ function initIndexPage(){
         var ts=filtered(),all=getTrainings();body.innerHTML='';tFBtn.style.display=all.length?'':'none';
         if(!ts.length){empty.style.display='block';empty.textContent=all.length?t('empty_no_filter_match'):t('empty_no_trainings');document.getElementById('trainingsTable').style.display='none';updSel();return;}
         empty.style.display='none';document.getElementById('trainingsTable').style.display='table';updSort();
-        ts.forEach(function(tr){var row=document.createElement('tr');row.dataset.id=tr.id;var wt=tr.bodyWeight?tr.bodyWeight+' '+t('weight_unit'):'-';
-            row.innerHTML='<td class="td-checkbox"><input type="checkbox" class="row-checkbox" data-id="'+tr.id+'" '+(sel.has(tr.id)?'checked':'')+'></td><td class="clickable" data-id="'+tr.id+'">'+escapeHtml(tr.name)+'</td><td class="clickable" data-id="'+tr.id+'">'+fmtD(tr.date)+'</td><td class="clickable td-weight" data-id="'+tr.id+'">'+wt+'</td><td class="clickable" data-id="'+tr.id+'">'+tr.exercises.length+'</td><td class="clickable td-rating" data-id="'+tr.id+'">'+renderStarsReadonly(getAverageRating(tr))+'</td>';
+        ts.forEach(function(tr){var row=document.createElement('tr');row.dataset.id=tr.id;var wt=tr.bodyWeight?tr.bodyWeight+' '+t('weight_unit'):'-';var vol=getTrainingVolume(tr);var vt=vol>0?formatVolume(vol)+' '+t('weight_unit'):'-';
+            row.innerHTML='<td class="td-checkbox"><input type="checkbox" class="row-checkbox" data-id="'+tr.id+'" '+(sel.has(tr.id)?'checked':'')+'></td><td class="clickable" data-id="'+tr.id+'">'+escapeHtml(tr.name)+'</td><td class="clickable" data-id="'+tr.id+'">'+fmtD(tr.date)+'</td><td class="clickable td-weight" data-id="'+tr.id+'">'+wt+'</td><td class="clickable" data-id="'+tr.id+'">'+tr.exercises.length+'</td><td class="clickable td-volume" data-id="'+tr.id+'">'+vt+'</td><td class="clickable td-rating" data-id="'+tr.id+'">'+renderStarsReadonly(getAverageRating(tr))+'</td>';
             body.appendChild(row);});updSel();
     }
-    function openM(tr){if(tr){mTitle.textContent=t('modal_edit_training');nIn.value=tr.name;dIn.value=tr.date;wIn.value=tr.bodyWeight||'';editingId=tr.id;}else{mTitle.textContent=t('modal_add_training');nIn.value='';dIn.value=new Date().toISOString().split('T')[0];wIn.value='';editingId=null;}udh();modal.classList.add('active');nIn.focus();}
+    function openM(tr){if(tr){mTitle.textContent=t('modal_edit_training');nIn.value=tr.name;dIn.value=tr.date;wIn.value=tr.bodyWeight||'';editingId=tr.id;autoName=false;}else{mTitle.textContent=t('modal_add_training');dIn.value=toLocalDateStr(new Date());nIn.value=generateTrainingName(dIn.value);autoName=true;wIn.value='';editingId=null;}udh();modal.classList.add('active');nIn.focus();}
     function closeM(){modal.classList.remove('active');editingId=null;}
     function exportPDF(ids){
         var trainings=ids.map(function(id){return getTrainings().find(function(x){return x.id===id;});}).filter(Boolean);
@@ -255,7 +275,7 @@ function initTrainingPage(){
     var fType=document.getElementById('filterType');var fEx=document.getElementById('filterExercise');
     var exFBar=document.getElementById('exerciseFiltersBar');var tExFBtn=document.getElementById('toggleExFiltersBtn');
     var avgEl=document.getElementById('trainingAvgRating');var weightEl=document.getElementById('trainingBodyWeight');
-    var totalExEl=document.getElementById('trainingTotalExercises');
+    var totalExEl=document.getElementById('trainingTotalExercises');var totalVolEl=document.getElementById('trainingTotalVolume');
     var exSortCol=null,exSortDir='asc';
     document.querySelector('.back-link').textContent=t('back_to_trainings');
     document.getElementById('addExerciseBtn').textContent=t('btn_add_exercise');
@@ -276,10 +296,11 @@ function initTrainingPage(){
     tExFBtn.addEventListener('click',function(){exFBar.classList.toggle('collapsed');tExFBtn.classList.toggle('active');});
 
     function getTr(){return getTrainings().find(function(x){return x.id===trainingId;});}
-    function renderHeader(){var tr=getTr();if(!tr){window.location.href='index.html';return;}document.getElementById('trainingTitle').textContent=tr.name;document.getElementById('trainingDate').textContent=new Date(tr.date+'T00:00:00').toLocaleDateString(dateLocale(),{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.title=tr.name+' - '+t('app_title');updAvg();updWeight();updTotalEx();}
+    function renderHeader(){var tr=getTr();if(!tr){window.location.href='index.html';return;}document.getElementById('trainingTitle').textContent=tr.name;document.getElementById('trainingDate').textContent=new Date(tr.date+'T00:00:00').toLocaleDateString(dateLocale(),{weekday:'long',year:'numeric',month:'long',day:'numeric'});document.title=tr.name+' - '+t('app_title');updAvg();updWeight();updTotalEx();updVolume();}
     function updAvg(){var tr=getTr();if(!tr)return;var avg=getAverageRating(tr);if(!tr.exercises.length||avg===0)avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> <span class="avg-no-data">'+t('avg_no_data')+'</span>';else avgEl.innerHTML='<span class="avg-label">'+t('avg_rating_label')+'</span> '+renderStarsReadonly(avg)+' <span class="avg-value">('+avg.toFixed(1)+'/'+CONFIG.MAX_STARS+')</span>';}
     function updWeight(){var tr=getTr();if(!tr)return;if(tr.bodyWeight)weightEl.innerHTML='<span class="weight-label">'+t('body_weight_label')+'</span> <span class="weight-value">'+tr.bodyWeight+' '+t('weight_unit')+'</span>';else weightEl.innerHTML='';}
     function updTotalEx(){var tr=getTr();if(!tr||!totalExEl)return;totalExEl.innerHTML='<span class="total-ex-label">'+t('total_exercises_label')+'</span> <span class="total-ex-value">'+tr.exercises.length+'</span>';}
+    function updVolume(){var tr=getTr();if(!tr||!totalVolEl)return;var v=getTrainingVolume(tr);totalVolEl.innerHTML='<span class="volume-label">'+t('total_volume_label')+'</span> <span class="volume-value">'+formatVolume(v)+' '+t('weight_unit')+'</span>';}
     function popTypeFilter(){var cur=fType.value;fType.innerHTML='<option value="">'+t('filter_all_types')+'</option>';Object.keys(EXDATA).forEach(function(type){var o=document.createElement('option');o.value=type;o.textContent=type;fType.appendChild(o);});fType.value=cur;}
     function buildTypeOpts(s){var h='<option value="">'+t('select_type_placeholder')+'</option>';Object.keys(EXDATA).forEach(function(type){h+='<option value="'+type+'" '+(type===s?'selected':'')+'>'+type+'</option>';});return h;}
     function buildExOpts(type,s){var h='<option value="">'+t('select_exercise_placeholder')+'</option>';if(type&&EXDATA[type])EXDATA[type].forEach(function(n){h+='<option value="'+n+'" '+(n===s?'selected':'')+'>'+n+'</option>';});return h;}
@@ -320,7 +341,7 @@ function initTrainingPage(){
     function renderEx(){
         var tr=getTr();if(!tr)return;exBody.innerHTML='';tExFBtn.style.display=tr.exercises.length?'':'none';
         var exs=getFilteredEx(tr);var totalCount=tr.exercises.length;var isFiltered=exSortCol||fType.value||fEx.value.trim();
-        if(!exs.length){empty.style.display='block';empty.textContent=!tr.exercises.length?t('empty_no_exercises'):t('empty_no_exercise_filter_match');document.getElementById('exercisesTable').style.display='none';updTotalEx();return;}
+        if(!exs.length){empty.style.display='block';empty.textContent=!tr.exercises.length?t('empty_no_exercises'):t('empty_no_exercise_filter_match');document.getElementById('exercisesTable').style.display='none';updTotalEx();updVolume();return;}
         empty.style.display='none';document.getElementById('exercisesTable').style.display='table';updExSort();
         exs.forEach(function(ex){
             var i=ex._idx;var row=document.createElement('tr');row.dataset.index=i;
@@ -332,7 +353,7 @@ function initTrainingPage(){
             if(!isFiltered){moveH+='<button class="move-btn move-up" data-index="'+i+'" title="'+t('move_up_title')+'" '+(i===0?'disabled':'')+'>▲</button>';moveH+='<button class="move-btn move-down" data-index="'+i+'" title="'+t('move_down_title')+'" '+(i===totalCount-1?'disabled':'')+'>▼</button>';}
             moveH+='</td>';
             row.innerHTML=moveH+'<td class="td-type '+repsClass+'"><select class="inline-select inline-type" data-index="'+i+'">'+buildTypeOpts(ex.type)+'</select></td><td class="td-name '+repsClass+'"><select class="inline-select inline-name" data-index="'+i+'">'+buildExOpts(ex.type,ex.name)+'</select></td><td class="td-load"><span class="load-arrow" data-index="'+i+'">'+loadArrow+'</span><input type="text" class="inline-input inline-load" data-index="'+i+'" placeholder="'+t('load_placeholder')+'" value="'+escapeHtml(ex.load||'')+'"></td>'+seriesH+'<td class="td-total" data-index="'+i+'">'+(total>0?total+totalArrow:'-')+'</td><td class="td-rating-interactive">'+buildStars(ex.rating||0,i)+'</td><td class="td-action"><button class="btn btn-small btn-delete btn-delete-row" data-index="'+i+'" title="'+t('btn_delete_exercise_title')+'">✕</button></td>';
-            exBody.appendChild(row);});updAvg();updTotalEx();
+            exBody.appendChild(row);});updAvg();updTotalEx();updVolume();
     }
 
     function updTotal(idx){
@@ -355,8 +376,8 @@ function initTrainingPage(){
         var ts=getTrainings();var tr=ts.find(function(x){return x.id===trainingId;});if(!tr||!tr.exercises[idx])return;
         if(field==='type'){tr.exercises[idx].type=val;tr.exercises[idx].name='';saveTrainings(ts);renderEx();}
         else if(field==='name'){tr.exercises[idx].name=val;saveTrainings(ts);renderEx();}
-        else if(field==='load'){tr.exercises[idx].load=val;saveTrainings(ts);updLoadArrow(idx);}
-        else if(field==='series'){tr.exercises[idx].series=normalizeSeries(tr.exercises[idx].series);tr.exercises[idx].series[val.si]=val.reps!==''?parseInt(val.reps):null;saveTrainings(ts);updTotal(idx);}
+        else if(field==='load'){tr.exercises[idx].load=val;saveTrainings(ts);updLoadArrow(idx);updVolume();}
+        else if(field==='series'){tr.exercises[idx].series=normalizeSeries(tr.exercises[idx].series);tr.exercises[idx].series[val.si]=val.reps!==''?parseInt(val.reps):null;saveTrainings(ts);updTotal(idx);updVolume();}
         else if(field==='rating'){tr.exercises[idx].rating=val;saveTrainings(ts);updAvg();}
     }
     exBody.addEventListener('change',function(e){var tgt=e.target;var idx=parseInt(tgt.dataset.index);if(isNaN(idx))return;if(tgt.classList.contains('inline-type'))saveField(idx,'type',tgt.value);else if(tgt.classList.contains('inline-name'))saveField(idx,'name',tgt.value);else if(tgt.classList.contains('inline-load'))saveField(idx,'load',tgt.value);else if(tgt.classList.contains('inline-series'))saveField(idx,'series',{si:parseInt(tgt.dataset.series),reps:tgt.value});});
